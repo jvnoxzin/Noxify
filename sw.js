@@ -2,7 +2,7 @@
    - SHELL: arquivos do app (HTML/CSS/JS/Firebase), atualizados em segundo plano
    - MUSIC: músicas e capas que o usuário baixou (servidas sempre do cache) */
 
-const SHELL = "noxify-shell-v25";
+const SHELL = "noxify-shell-v26";
 const MUSIC = "noxify-music-v1";
 const SHELL_FILES = ["./", "index.html", "style.css", "util.js", "playlist.js", "settings.js", "installguide.js", "cloudsync.js", "stats.js", "lyrics.js", "bg.js", "profile.js", "playlists.js", "calls.js", "voice.js", "push.js", "social.js", "groups.js", "gchat.js", "gadmin.js", "gvoice.js", "gdb.js", "groups.css", "store.css", "banners.js", "frames.js", "store.js", "uploads.js", "db.js", "app.js", "manifest.json", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "LogoPlayer.jpg"];
 

@@ -68,7 +68,7 @@ const Playlists = {
     if (pl.cover) return photoCss(pl.cover);
     const first = this.songs(pl)[0];
     return first
-      ? "url('" + first.cover + "') center/cover no-repeat, linear-gradient(135deg,#3b1e5c,#1d1033)"
+      ? cssUrl(first.cover) + " center/cover no-repeat, linear-gradient(135deg,#3b1e5c,#1d1033)"
       : "linear-gradient(135deg,#7c3aed,#312e81)";
   }
 };
@@ -205,7 +205,7 @@ function refreshPlaylistEditor(){
   $("plEditCover").style.background = plDraft.cover
     ? photoCss(plDraft.cover)
     : first
-      ? "url('" + first.cover + "') center/cover no-repeat, linear-gradient(135deg,#3b1e5c,#1d1033)"
+      ? cssUrl(first.cover) + " center/cover no-repeat, linear-gradient(135deg,#3b1e5c,#1d1033)"
       : "linear-gradient(135deg,#7c3aed,#312e81)";
 
   $("plRemoveCover").hidden = !plDraft.cover;

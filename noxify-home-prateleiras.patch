@@ -1,0 +1,489 @@
+diff --git a/app.js b/app.js
+index 50cd410..51afd65 100644
+--- a/app.js
++++ b/app.js
+@@ -12,7 +12,7 @@
+ const SONGS = Object.fromEntries(PLAYLIST.map((s) => [s.src, s]));
+ 
+ const coverStyle = (s) =>
+-  "background-image:url('" + esc(s.cover) + "'),linear-gradient(135deg,#3b1e5c,#1d1033)";
++  "background-image:" + esc(cssUrl(s.cover)) + ",linear-gradient(135deg,#3b1e5c,#1d1033)";
+ 
+ 
+ /* =========================
+@@ -246,7 +246,7 @@ function downloadIcon(song){
+ function songRow(song, removable){
+   const off = isOffline(song);
+   return '<div class="song-row' + (song === current ? " playing" : "") + '" data-src="' + esc(song.src) + '">' +
+-    '<div class="cover" style="' + coverStyle(song) + '"></div>' +
++    '<div class="cover"' + (song.cloud && song.doc ? ' data-cover="' + esc(song.doc.id) + '"' : "") + ' style="' + coverStyle(song) + '"></div>' +
+     '<span class="fila-hint">+ Fila</span>' +
+     '<div class="song-info"><div class="song-name">' + esc(song.name) + '</div>' +
+     '<div class="song-artist">' + esc(song.artist) + '</div></div>' +
+@@ -273,10 +273,11 @@ function renderList(el, songs){
+   el.innerHTML = songs.length
+     ? songs.map((s) => songRow(s, !!el.dataset.remove)).join("")
+     : '<div class="empty">' + (el.dataset.empty || "Nada por aqui ainda") + '</div>';
++  songs.forEach((s) => { if (s.cloud) Uploads.ensureCover(s); });   // capas de músicas enviadas chegam depois
+ }
+ 
+ function markPlaying(){
+-  document.querySelectorAll(".song-row").forEach((row) =>
++  document.querySelectorAll(".song-row, .recent-tile[data-src]").forEach((row) =>
+     row.classList.toggle("playing", !!current && row.dataset.src === current.src)
+   );
+ }
+@@ -287,7 +288,12 @@ document.addEventListener("click", (e) => {
+   const tile = e.target.closest(".recent-tile");
+   if (tile){
+     if (tile.dataset.pl){ openPlaylist(tile.dataset.pl); return; }
+-    playSong(SONGS[tile.dataset.src], recentSongs(), ctxNames.recent);
++    const shelf = tile.dataset.shelf;
++    const song = SONGS[tile.dataset.src];
++    if (!song) return;
++    if (shelf === "explore") playSong(song, ctxLists.explore, ctxNames.explore);
++    else if (shelf === "top") playSong(song, ctxLists.top, ctxNames.top);
++    else playSong(song, recentSongs(), ctxNames.recent);
+     return;
+   }
+ 
+@@ -339,7 +345,7 @@ document.addEventListener("click", (e) => {
+    3. INÍCIO
+ ========================= */
+ let homeFilter = "all";
+-let azOn = false;
++let azOn = true;            // "Explorar músicas" começa de A a Z; tocar em A-Z volta à ordem do catálogo
+ let recent = [];
+ 
+ try{ recent = JSON.parse(localStorage.getItem("noxRecent") || "[]"); }catch(e){}
+@@ -365,20 +371,65 @@ function pushRecent(song){
+   try{ localStorage.setItem("noxRecent", JSON.stringify(recent)); }catch(e){}
+ }
+ 
+-function homeSongs(){
++/* ---------- Início: prateleiras + "Explorar músicas" ---------- */
++const byName = (a, b) => a.name.localeCompare(b.name, "pt-BR", { sensitivity: "base", numeric: true });
+ 
+-  let list = PLAYLIST.slice();
++/* todas as músicas: o catálogo + as enviadas pelos usuários (públicas de todo mundo + as minhas) */
++function allSongs(){
++  const seen = new Set();
++  return PLAYLIST.concat(Uploads.cloudSongs()).filter((s) => !seen.has(s.src) && seen.add(s.src));
++}
+ 
+-  if (homeFilter === "offline") list = list.filter(isOffline).concat(Uploads.offlineSongs());
++function homeSongs(){
+ 
+   if (homeFilter === "top"){
+-    return Stats.topSongs("total", 20).map((x) => SONGS[x.src]).filter(Boolean);
++    return Stats.topSongs("total", 60).map((x) => SONGS[x.src]).filter(Boolean);
+   }
+ 
+-  if (azOn) list.sort((a, b) => a.name.localeCompare(b.name));
++  const list = (homeFilter === "offline"
++    ? PLAYLIST.filter(isOffline).concat(Uploads.offlineSongs())
++    : allSongs()).slice();
++
++  if (azOn) list.sort(byName);
+   return list;
+ }
+ 
++const ensureCloudCover = (s) => { if (s && s.cloud) Uploads.ensureCover(s); };
++
++/* capa de música enviada só é baixada quando o cartão aparece na tela (o Explorar pode ter centenas) */
++let coverObs = null;
++
++function observeCovers(root){
++  if (coverObs){ coverObs.disconnect(); coverObs = null; }
++  const els = root.querySelectorAll("[data-lazy]");
++  if (!els.length) return;
++
++  if (!("IntersectionObserver" in window)){
++    els.forEach((el) => ensureCloudCover(SONGS[el.dataset.lazy]));
++    return;
++  }
++
++  coverObs = new IntersectionObserver((entries) => {
++    entries.forEach((en) => {
++      if (!en.isIntersecting) return;
++      coverObs.unobserve(en.target);
++      ensureCloudCover(SONGS[en.target.dataset.lazy]);
++    });
++  }, { root, rootMargin: "0px 320px 0px 320px" });
++
++  els.forEach((el) => coverObs.observe(el));
++}
++
++function tileHtml(song, shelf, small){
++  const cloud = song.cloud && song.doc;
++  return '<button class="recent-tile' + (small ? " sm" : "") + (current && current.src === song.src ? " playing" : "") +
++    '" data-src="' + esc(song.src) + '" data-shelf="' + shelf + '">' +
++    '<div class="cover"' +
++      (cloud ? ' data-cover="' + esc(song.doc.id) + '"' + (shelf === "explore" ? ' data-lazy="' + esc(song.src) + '"' : "") : "") +
++      ' style="' + coverStyle(song) + '"></div>' +
++    '<span>' + esc(song.name) + '</span><small>' + esc(song.artist) + '</small></button>';
++}
++
+ function renderRecent(){
+   const items = recentItems();
+   $("recentBox").hidden = items.length === 0;
+@@ -386,11 +437,44 @@ function renderRecent(){
+   $("recentRow").innerHTML = items.map((it) => it.pl
+     ? '<button class="recent-tile" data-pl="' + esc(it.pl.id) + '">' +
+       '<div class="cover" style="background:' + Playlists.coverCss(it.pl).replace(/"/g, "&quot;") + '"></div>' +
+-      '<span>' + esc(it.pl.name) + '</span></button>'
+-    : '<button class="recent-tile" data-src="' + esc(it.song.src) + '">' +
+-      '<div class="cover" style="' + coverStyle(it.song) + '"></div>' +
+-      '<span>' + esc(it.song.name) + '</span></button>'
++      '<span>' + esc(it.pl.name) + '</span><small>Playlist</small></button>'
++    : tileHtml(it.song, "recent")
+   ).join("");
++
++  items.forEach((it) => ensureCloudCover(it.song));
++}
++
++function renderTop(){
++  const songs = homeFilter === "top" ? [] : Stats.topSongs("total", 12).map((x) => SONGS[x.src]).filter(Boolean);
++  ctxLists.top = songs;
++  ctxNames.top = "Mais tocadas";
++  $("topBox").hidden = songs.length === 0;
++  $("topRow").innerHTML = songs.map((s) => tileHtml(s, "top")).join("");
++  songs.forEach(ensureCloudCover);
++}
++
++function renderExplore(){
++
++  const songs = homeSongs();
++  const grid = $("exploreGrid");
++  const x = grid.scrollLeft;
++
++  ctxLists.explore = songs;
++  ctxNames.explore = $("homeTitle").textContent;
++
++  $("exploreEmpty").textContent =
++    homeFilter === "offline" ? "Você ainda não baixou nenhuma música."
++    : homeFilter === "top"   ? "Ouça algumas músicas e as mais tocadas aparecem aqui."
++    : "Nenhuma música";
++  $("exploreEmpty").hidden = songs.length > 0;
++  grid.hidden = songs.length === 0;
++
++  $("homeCount").textContent = songs.length + (songs.length === 1 ? " música" : " músicas") +
++    (homeFilter === "top" ? "" : azOn ? " · de A a Z" : "");
++
++  grid.innerHTML = songs.map((s) => tileHtml(s, "explore", true)).join("");
++  grid.scrollLeft = x;
++  observeCovers(grid);
+ }
+ 
+ function renderHome(){
+@@ -402,17 +486,20 @@ function renderHome(){
+   );
+   $("azChip").classList.toggle("active", azOn);
+ 
+-  renderRecent();
++  $("homeTitle").textContent = { all: "Explorar músicas", offline: "Baixadas", top: "Mais tocadas" }[homeFilter];
+ 
+-  $("homeTitle").textContent = { all: "Sua playlist", offline: "Baixadas", top: "Mais tocadas" }[homeFilter];
+-  $("homeList").dataset.empty =
+-    homeFilter === "offline" ? "Você ainda não baixou nenhuma música."
+-    : homeFilter === "top"   ? "Ouça algumas músicas e as mais tocadas aparecem aqui."
+-    : "Nenhuma música";
+-
+-  renderList($("homeList"), homeSongs());
++  renderRecent();
++  renderTop();
++  renderExplore();
+   updateDlAll();
+-  Uploads.renderCommunity(false);
++
++  /* traz as músicas enviadas pelos usuários; quando chegam, redesenha só as listas */
++  Uploads.loadAllCloud().then((fresh) => {
++    if (!fresh || currentView !== "home") return;
++    renderRecent();
++    renderTop();
++    renderExplore();
++  });
+ }
+ 
+ 
+diff --git a/index.html b/index.html
+index a11a5b5..ba723ec 100644
+--- a/index.html
++++ b/index.html
+@@ -130,21 +130,32 @@
+         <button class="chip active" data-filter="all">Tudo</button>
+         <button class="chip" data-filter="offline">Baixadas</button>
+         <button class="chip" data-filter="top">Mais tocadas</button>
+-        <button class="chip" id="azChip">A-Z</button>
++        <button class="chip active" id="azChip">A-Z</button>
+       </div>
+ 
+       <div id="recentBox" hidden>
+-        <h2 class="section-title">Tocadas recentemente</h2>
++        <div class="shelf-head"><h2 class="section-title">Continuar ouvindo</h2></div>
+         <div class="recent-row" id="recentRow"></div>
+       </div>
+ 
+-      <div class="section-head">
+-        <h2 class="section-title" id="homeTitle">Sua playlist</h2>
++      <div id="topBox" hidden>
++        <div class="shelf-head"><h2 class="section-title">Mais tocadas</h2></div>
++        <div class="recent-row" id="topRow"></div>
++      </div>
++
++      <div class="shelf-head">
++        <div>
++          <h2 class="section-title" id="homeTitle">Explorar músicas</h2>
++          <div class="muted" id="homeCount"></div>
++        </div>
+         <button class="link-btn dl-all" onclick="downloadAll()">Baixar tudo</button>
+       </div>
+ 
+-      <div class="song-list" id="homeList" data-ctx="home"></div>
++      <div class="explore-grid" id="exploreGrid" data-ctx="explore"></div>
++      <div class="empty" id="exploreEmpty" hidden></div>
+ 
++      <!-- não aparece mais no Início (as músicas da comunidade agora entram em "Explorar músicas");
++           fica aqui escondido porque o uploads.js ainda procura estes elementos ao iniciar -->
+       <div id="communityBox" hidden>
+         <div class="section-head"><h2 class="section-title">Da comunidade</h2></div>
+         <div class="song-list" id="communityList" data-ctx="community"></div>
+diff --git a/playlists.js b/playlists.js
+index be33521..724cd44 100644
+--- a/playlists.js
++++ b/playlists.js
+@@ -68,7 +68,7 @@ const Playlists = {
+     if (pl.cover) return photoCss(pl.cover);
+     const first = this.songs(pl)[0];
+     return first
+-      ? "url('" + first.cover + "') center/cover no-repeat, linear-gradient(135deg,#3b1e5c,#1d1033)"
++      ? cssUrl(first.cover) + " center/cover no-repeat, linear-gradient(135deg,#3b1e5c,#1d1033)"
+       : "linear-gradient(135deg,#7c3aed,#312e81)";
+   }
+ };
+@@ -205,7 +205,7 @@ function refreshPlaylistEditor(){
+   $("plEditCover").style.background = plDraft.cover
+     ? photoCss(plDraft.cover)
+     : first
+-      ? "url('" + first.cover + "') center/cover no-repeat, linear-gradient(135deg,#3b1e5c,#1d1033)"
++      ? cssUrl(first.cover) + " center/cover no-repeat, linear-gradient(135deg,#3b1e5c,#1d1033)"
+       : "linear-gradient(135deg,#7c3aed,#312e81)";
+ 
+   $("plRemoveCover").hidden = !plDraft.cover;
+diff --git a/style.css b/style.css
+index 049e640..6b60006 100644
+--- a/style.css
++++ b/style.css
+@@ -425,38 +425,115 @@ body.has-mini .views{
+ .row-btn:hover{ color:#fff; background:var(--line); }
+ .row-btn.done{ color:var(--ok); }
+ 
+-.recent-row{
++/* título de cada prateleira do Início */
++.shelf-head{
+   display:flex;
++  align-items:flex-end;
++  justify-content:space-between;
+   gap:12px;
++}
++
++.shelf-head .section-title{ margin:22px 0 4px; }
++.shelf-head .muted{ margin-bottom:6px; }
++.shelf-head .link-btn{ margin-bottom:4px; }
++
++/* prateleira (uma fileira) e grade "Explorar músicas" (3 fileiras): rolam para o lado até a borda da tela */
++.recent-row,
++.explore-grid{
++  margin:0 -16px;
++  padding:6px 16px 8px;
+   overflow-x:auto;
+-  padding-bottom:4px;
+   scrollbar-width:none;
++  scroll-padding:0 16px;
+ }
+ 
+-.recent-row::-webkit-scrollbar{ display:none; }
++.recent-row::-webkit-scrollbar,
++.explore-grid::-webkit-scrollbar{ display:none; }
++
++.recent-row{
++  display:flex;
++  gap:12px;
++}
++
++.explore-grid{
++  display:grid;
++  grid-auto-flow:column;
++  grid-template-rows:repeat(3, auto);
++  grid-auto-columns:112px;
++  gap:14px 12px;
++}
+ 
+ .recent-tile{
+-  width:110px;
++  width:132px;
+   flex-shrink:0;
+   text-align:left;
+ }
+ 
++.recent-tile.sm{ width:112px; }
++
+ .recent-tile .cover{
+-  width:110px;
+-  height:110px;
+-  border-radius:8px;
+-  margin-bottom:6px;
++  position:relative;
++  width:132px;
++  height:132px;
++  border-radius:14px;
++  margin-bottom:8px;
++  box-shadow:0 8px 18px rgba(0,0,0,.45);
+ }
+ 
+-.recent-tile span{
++.recent-tile.sm .cover{
++  width:112px;
++  height:112px;
++  border-radius:12px;
++}
++
++/* botão de tocar sobre a capa */
++.recent-tile .cover::after{
++  content:"";
++  position:absolute;
++  right:8px;
++  bottom:8px;
++  width:34px;
++  height:34px;
++  border-radius:50%;
++  background:var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white'%3E%3Cpath d='M8 5v14l11-7z'/%3E%3C/svg%3E") center/18px no-repeat;
++  box-shadow:0 4px 10px rgba(0,0,0,.4);
++}
++
++.recent-tile.sm .cover::after{
++  right:7px;
++  bottom:7px;
++  width:30px;
++  height:30px;
++  background-size:16px;
++}
++
++.recent-tile.playing .cover{
++  outline:2px solid var(--accent2);
++  outline-offset:2px;
++}
++
++.recent-tile span,
++.recent-tile small{
+   display:block;
+-  font-size:13px;
+-  font-weight:600;
+   overflow:hidden;
+   text-overflow:ellipsis;
+   white-space:nowrap;
+ }
+ 
++.recent-tile span{
++  font-size:14px;
++  font-weight:600;
++}
++
++.recent-tile small{
++  margin-top:1px;
++  font-size:12.5px;
++  color:var(--muted);
++}
++
++.recent-tile.sm span{ font-size:13.5px; }
++.recent-tile.sm small{ font-size:12px; }
++
+ 
+ /* =========================
+    BUSCAR
+diff --git a/sw.js b/sw.js
+index 4a3d548..fdcd2e4 100644
+--- a/sw.js
++++ b/sw.js
+@@ -2,7 +2,7 @@
+    - SHELL: arquivos do app (HTML/CSS/JS/Firebase), atualizados em segundo plano
+    - MUSIC: músicas e capas que o usuário baixou (servidas sempre do cache) */
+ 
+-const SHELL = "noxify-shell-v25";
++const SHELL = "noxify-shell-v26";
+ const MUSIC = "noxify-music-v1";
+ const SHELL_FILES = ["./", "index.html", "style.css", "util.js", "playlist.js", "settings.js", "installguide.js", "cloudsync.js", "stats.js", "lyrics.js", "bg.js", "profile.js", "playlists.js", "calls.js", "voice.js", "push.js", "social.js", "groups.js", "gchat.js", "gadmin.js", "gvoice.js", "gdb.js", "groups.css", "store.css", "banners.js", "frames.js", "store.js", "uploads.js", "db.js", "app.js", "manifest.json", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "LogoPlayer.jpg"];
+ 
+diff --git a/uploads.js b/uploads.js
+index 014b628..0ef980a 100644
+--- a/uploads.js
++++ b/uploads.js
+@@ -28,6 +28,7 @@ const Uploads = (() => {
+     covers: new Map(),       // caminho da capa -> blob: URL
+     off: null,               // id -> dados da música salva offline (desta conta)
+     community: null, communityAt: 0, searchTok: 0, searchTimer: 0,
++    all: null, allAt: 0,     // todas as músicas enviadas (públicas de todos + minhas), para o Início
+     editing: null,
+     ctl: null,
+     file: null,
+@@ -367,6 +368,35 @@ const Uploads = (() => {
+     if (S.community.length) paint($("communityList"), S.community, false, "community", "Da comunidade", "community", "");
+   }
+ 
++  /* ---------- todas as músicas enviadas (alimenta "Explorar músicas" no Início) ---------- */
++
++  /* o que já está na memória (mais as salvas offline), da mais nova para a mais antiga */
++  function cloudSongs(){
++    const byId = new Map();
++    (S.all || []).forEach((d) => byId.set(d.id, d));
++    Object.values(offMap()).forEach((d) => { if (!byId.has(d.id)) byId.set(d.id, d); });
++    return Array.from(byId.values())
++      .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
++      .map(toPlayer);
++  }
++
++  /* busca as públicas de todo mundo + as minhas (inclusive privadas).
++     Devolve true só quando chegou dado novo do servidor, para o Início se redesenhar. */
++  async function loadAllCloud(force){
++    if (unavailable()) return false;
++    if (!force && S.all && Date.now() - S.allAt < 60000) return false;
++    try{
++      const [pub, mine] = await Promise.all([db().listCommunitySongs(500), db().listMySongs(me())]);
++      const byId = new Map();
++      pub.concat(mine).forEach((d) => byId.set(d.id, d));
++      S.all = Array.from(byId.values());
++      S.allAt = Date.now();
++      return true;
++    }catch(e){
++      return false;       // sem internet/servidor fora: o Início segue com o que já tem
++    }
++  }
++
+   function searchCommunity(q){
+ 
+     const box = $("searchCommunityBox");
+@@ -718,6 +748,7 @@ const Uploads = (() => {
+ 
+   return {
+     renderMine, renderUser, renderCommunity, searchCommunity, isOffline, offlineSongs, toggleOffline, clearOffline,
++    cloudSongs, loadAllCloud,
+     resolveUrl, cachedUrl, saveFile, ensureCover, errText,
+     openUpload, closeUpload, closeEdit
+   };
+diff --git a/util.js b/util.js
+index e5f0ecd..8156531 100644
+--- a/util.js
++++ b/util.js
+@@ -10,6 +10,12 @@ const esc = (s) =>
+     ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c])
+   );
+ 
++/* endereço seguro para usar dentro de url('...') no CSS.
++   Aspas, parênteses e barra invertida viram %XX; senão um arquivo como
++   "Racionais MC's.jpg" fecha o url() no meio do nome e a capa some da lista. */
++const cssUrl = (u) =>
++  "url('" + String(u).replace(/['"()\\]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase()) + "')";
++
+ function absUrl(path){
+   return new URL(path, location.href).href;
+ }

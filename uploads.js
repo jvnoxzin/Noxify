@@ -28,6 +28,7 @@ const Uploads = (() => {
     covers: new Map(),       // caminho da capa -> blob: URL
     off: null,               // id -> dados da música salva offline (desta conta)
     community: null, communityAt: 0, searchTok: 0, searchTimer: 0,
+    all: null, allAt: 0,     // todas as músicas enviadas (públicas de todos + minhas), para o Início
     editing: null,
     ctl: null,
     file: null,
@@ -365,6 +366,35 @@ const Uploads = (() => {
 
     box.hidden = !S.community.length;
     if (S.community.length) paint($("communityList"), S.community, false, "community", "Da comunidade", "community", "");
+  }
+
+  /* ---------- todas as músicas enviadas (alimenta "Explorar músicas" no Início) ---------- */
+
+  /* o que já está na memória (mais as salvas offline), da mais nova para a mais antiga */
+  function cloudSongs(){
+    const byId = new Map();
+    (S.all || []).forEach((d) => byId.set(d.id, d));
+    Object.values(offMap()).forEach((d) => { if (!byId.has(d.id)) byId.set(d.id, d); });
+    return Array.from(byId.values())
+      .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))
+      .map(toPlayer);
+  }
+
+  /* busca as públicas de todo mundo + as minhas (inclusive privadas).
+     Devolve true só quando chegou dado novo do servidor, para o Início se redesenhar. */
+  async function loadAllCloud(force){
+    if (unavailable()) return false;
+    if (!force && S.all && Date.now() - S.allAt < 60000) return false;
+    try{
+      const [pub, mine] = await Promise.all([db().listCommunitySongs(500), db().listMySongs(me())]);
+      const byId = new Map();
+      pub.concat(mine).forEach((d) => byId.set(d.id, d));
+      S.all = Array.from(byId.values());
+      S.allAt = Date.now();
+      return true;
+    }catch(e){
+      return false;       // sem internet/servidor fora: o Início segue com o que já tem
+    }
   }
 
   function searchCommunity(q){
@@ -718,6 +748,7 @@ const Uploads = (() => {
 
   return {
     renderMine, renderUser, renderCommunity, searchCommunity, isOffline, offlineSongs, toggleOffline, clearOffline,
+    cloudSongs, loadAllCloud,
     resolveUrl, cachedUrl, saveFile, ensureCover, errText,
     openUpload, closeUpload, closeEdit
   };

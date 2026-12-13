@@ -12,7 +12,7 @@
 const SONGS = Object.fromEntries(PLAYLIST.map((s) => [s.src, s]));
 
 const coverStyle = (s) =>
-  "background-image:url('" + esc(s.cover) + "'),linear-gradient(135deg,#3b1e5c,#1d1033)";
+  "background-image:" + esc(cssUrl(s.cover)) + ",linear-gradient(135deg,#3b1e5c,#1d1033)";
 
 
 /* =========================
@@ -246,7 +246,7 @@ function downloadIcon(song){
 function songRow(song, removable){
   const off = isOffline(song);
   return '<div class="song-row' + (song === current ? " playing" : "") + '" data-src="' + esc(song.src) + '">' +
-    '<div class="cover" style="' + coverStyle(song) + '"></div>' +
+    '<div class="cover"' + (song.cloud && song.doc ? ' data-cover="' + esc(song.doc.id) + '"' : "") + ' style="' + coverStyle(song) + '"></div>' +
     '<span class="fila-hint">+ Fila</span>' +
     '<div class="song-info"><div class="song-name">' + esc(song.name) + '</div>' +
     '<div class="song-artist">' + esc(song.artist) + '</div></div>' +
@@ -273,10 +273,11 @@ function renderList(el, songs){
   el.innerHTML = songs.length
     ? songs.map((s) => songRow(s, !!el.dataset.remove)).join("")
     : '<div class="empty">' + (el.dataset.empty || "Nada por aqui ainda") + '</div>';
+  songs.forEach((s) => { if (s.cloud) Uploads.ensureCover(s); });   // capas de músicas enviadas chegam depois
 }
 
 function markPlaying(){
-  document.querySelectorAll(".song-row").forEach((row) =>
+  document.querySelectorAll(".song-row, .recent-tile[data-src]").forEach((row) =>
     row.classList.toggle("playing", !!current && row.dataset.src === current.src)
   );
 }
@@ -287,7 +288,12 @@ document.addEventListener("click", (e) => {
   const tile = e.target.closest(".recent-tile");
   if (tile){
     if (tile.dataset.pl){ openPlaylist(tile.dataset.pl); return; }
-    playSong(SONGS[tile.dataset.src], recentSongs(), ctxNames.recent);
+    const shelf = tile.dataset.shelf;
+    const song = SONGS[tile.dataset.src];
+    if (!song) return;
+    if (shelf === "explore") playSong(song, ctxLists.explore, ctxNames.explore);
+    else if (shelf === "top") playSong(song, ctxLists.top, ctxNames.top);
+    else playSong(song, recentSongs(), ctxNames.recent);
     return;
   }
 
@@ -339,7 +345,7 @@ document.addEventListener("click", (e) => {
    3. INÍCIO
 ========================= */
 let homeFilter = "all";
-let azOn = false;
+let azOn = true;            // "Explorar músicas" começa de A a Z; tocar em A-Z volta à ordem do catálogo
 let recent = [];
 
 try{ recent = JSON.parse(localStorage.getItem("noxRecent") || "[]"); }catch(e){}
@@ -365,18 +371,63 @@ function pushRecent(song){
   try{ localStorage.setItem("noxRecent", JSON.stringify(recent)); }catch(e){}
 }
 
+/* ---------- Início: prateleiras + "Explorar músicas" ---------- */
+const byName = (a, b) => a.name.localeCompare(b.name, "pt-BR", { sensitivity: "base", numeric: true });
+
+/* todas as músicas: o catálogo + as enviadas pelos usuários (públicas de todo mundo + as minhas) */
+function allSongs(){
+  const seen = new Set();
+  return PLAYLIST.concat(Uploads.cloudSongs()).filter((s) => !seen.has(s.src) && seen.add(s.src));
+}
+
 function homeSongs(){
 
-  let list = PLAYLIST.slice();
-
-  if (homeFilter === "offline") list = list.filter(isOffline).concat(Uploads.offlineSongs());
-
   if (homeFilter === "top"){
-    return Stats.topSongs("total", 20).map((x) => SONGS[x.src]).filter(Boolean);
+    return Stats.topSongs("total", 60).map((x) => SONGS[x.src]).filter(Boolean);
   }
 
-  if (azOn) list.sort((a, b) => a.name.localeCompare(b.name));
+  const list = (homeFilter === "offline"
+    ? PLAYLIST.filter(isOffline).concat(Uploads.offlineSongs())
+    : allSongs()).slice();
+
+  if (azOn) list.sort(byName);
   return list;
+}
+
+const ensureCloudCover = (s) => { if (s && s.cloud) Uploads.ensureCover(s); };
+
+/* capa de música enviada só é baixada quando o cartão aparece na tela (o Explorar pode ter centenas) */
+let coverObs = null;
+
+function observeCovers(root){
+  if (coverObs){ coverObs.disconnect(); coverObs = null; }
+  const els = root.querySelectorAll("[data-lazy]");
+  if (!els.length) return;
+
+  if (!("IntersectionObserver" in window)){
+    els.forEach((el) => ensureCloudCover(SONGS[el.dataset.lazy]));
+    return;
+  }
+
+  coverObs = new IntersectionObserver((entries) => {
+    entries.forEach((en) => {
+      if (!en.isIntersecting) return;
+      coverObs.unobserve(en.target);
+      ensureCloudCover(SONGS[en.target.dataset.lazy]);
+    });
+  }, { root, rootMargin: "0px 320px 0px 320px" });
+
+  els.forEach((el) => coverObs.observe(el));
+}
+
+function tileHtml(song, shelf, small){
+  const cloud = song.cloud && song.doc;
+  return '<button class="recent-tile' + (small ? " sm" : "") + (current && current.src === song.src ? " playing" : "") +
+    '" data-src="' + esc(song.src) + '" data-shelf="' + shelf + '">' +
+    '<div class="cover"' +
+      (cloud ? ' data-cover="' + esc(song.doc.id) + '"' + (shelf === "explore" ? ' data-lazy="' + esc(song.src) + '"' : "") : "") +
+      ' style="' + coverStyle(song) + '"></div>' +
+    '<span>' + esc(song.name) + '</span><small>' + esc(song.artist) + '</small></button>';
 }
 
 function renderRecent(){
@@ -386,11 +437,44 @@ function renderRecent(){
   $("recentRow").innerHTML = items.map((it) => it.pl
     ? '<button class="recent-tile" data-pl="' + esc(it.pl.id) + '">' +
       '<div class="cover" style="background:' + Playlists.coverCss(it.pl).replace(/"/g, "&quot;") + '"></div>' +
-      '<span>' + esc(it.pl.name) + '</span></button>'
-    : '<button class="recent-tile" data-src="' + esc(it.song.src) + '">' +
-      '<div class="cover" style="' + coverStyle(it.song) + '"></div>' +
-      '<span>' + esc(it.song.name) + '</span></button>'
+      '<span>' + esc(it.pl.name) + '</span><small>Playlist</small></button>'
+    : tileHtml(it.song, "recent")
   ).join("");
+
+  items.forEach((it) => ensureCloudCover(it.song));
+}
+
+function renderTop(){
+  const songs = homeFilter === "top" ? [] : Stats.topSongs("total", 12).map((x) => SONGS[x.src]).filter(Boolean);
+  ctxLists.top = songs;
+  ctxNames.top = "Mais tocadas";
+  $("topBox").hidden = songs.length === 0;
+  $("topRow").innerHTML = songs.map((s) => tileHtml(s, "top")).join("");
+  songs.forEach(ensureCloudCover);
+}
+
+function renderExplore(){
+
+  const songs = homeSongs();
+  const grid = $("exploreGrid");
+  const x = grid.scrollLeft;
+
+  ctxLists.explore = songs;
+  ctxNames.explore = $("homeTitle").textContent;
+
+  $("exploreEmpty").textContent =
+    homeFilter === "offline" ? "Você ainda não baixou nenhuma música."
+    : homeFilter === "top"   ? "Ouça algumas músicas e as mais tocadas aparecem aqui."
+    : "Nenhuma música";
+  $("exploreEmpty").hidden = songs.length > 0;
+  grid.hidden = songs.length === 0;
+
+  $("homeCount").textContent = songs.length + (songs.length === 1 ? " música" : " músicas") +
+    (homeFilter === "top" ? "" : azOn ? " · de A a Z" : "");
+
+  grid.innerHTML = songs.map((s) => tileHtml(s, "explore", true)).join("");
+  grid.scrollLeft = x;
+  observeCovers(grid);
 }
 
 function renderHome(){
@@ -402,17 +486,20 @@ function renderHome(){
   );
   $("azChip").classList.toggle("active", azOn);
 
+  $("homeTitle").textContent = { all: "Explorar músicas", offline: "Baixadas", top: "Mais tocadas" }[homeFilter];
+
   renderRecent();
-
-  $("homeTitle").textContent = { all: "Sua playlist", offline: "Baixadas", top: "Mais tocadas" }[homeFilter];
-  $("homeList").dataset.empty =
-    homeFilter === "offline" ? "Você ainda não baixou nenhuma música."
-    : homeFilter === "top"   ? "Ouça algumas músicas e as mais tocadas aparecem aqui."
-    : "Nenhuma música";
-
-  renderList($("homeList"), homeSongs());
+  renderTop();
+  renderExplore();
   updateDlAll();
-  Uploads.renderCommunity(false);
+
+  /* traz as músicas enviadas pelos usuários; quando chegam, redesenha só as listas */
+  Uploads.loadAllCloud().then((fresh) => {
+    if (!fresh || currentView !== "home") return;
+    renderRecent();
+    renderTop();
+    renderExplore();
+  });
 }
 
 

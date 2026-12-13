@@ -130,21 +130,32 @@
         <button class="chip active" data-filter="all">Tudo</button>
         <button class="chip" data-filter="offline">Baixadas</button>
         <button class="chip" data-filter="top">Mais tocadas</button>
-        <button class="chip" id="azChip">A-Z</button>
+        <button class="chip active" id="azChip">A-Z</button>
       </div>
 
       <div id="recentBox" hidden>
-        <h2 class="section-title">Tocadas recentemente</h2>
+        <div class="shelf-head"><h2 class="section-title">Continuar ouvindo</h2></div>
         <div class="recent-row" id="recentRow"></div>
       </div>
 
-      <div class="section-head">
-        <h2 class="section-title" id="homeTitle">Sua playlist</h2>
+      <div id="topBox" hidden>
+        <div class="shelf-head"><h2 class="section-title">Mais tocadas</h2></div>
+        <div class="recent-row" id="topRow"></div>
+      </div>
+
+      <div class="shelf-head">
+        <div>
+          <h2 class="section-title" id="homeTitle">Explorar músicas</h2>
+          <div class="muted" id="homeCount"></div>
+        </div>
         <button class="link-btn dl-all" onclick="downloadAll()">Baixar tudo</button>
       </div>
 
-      <div class="song-list" id="homeList" data-ctx="home"></div>
+      <div class="explore-grid" id="exploreGrid" data-ctx="explore"></div>
+      <div class="empty" id="exploreEmpty" hidden></div>
 
+      <!-- não aparece mais no Início (as músicas da comunidade agora entram em "Explorar músicas");
+           fica aqui escondido porque o uploads.js ainda procura estes elementos ao iniciar -->
       <div id="communityBox" hidden>
         <div class="section-head"><h2 class="section-title">Da comunidade</h2></div>
         <div class="song-list" id="communityList" data-ctx="community"></div>

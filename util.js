@@ -10,6 +10,12 @@ const esc = (s) =>
     ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c])
   );
 
+/* endereço seguro para usar dentro de url('...') no CSS.
+   Aspas, parênteses e barra invertida viram %XX; senão um arquivo como
+   "Racionais MC's.jpg" fecha o url() no meio do nome e a capa some da lista. */
+const cssUrl = (u) =>
+  "url('" + String(u).replace(/['"()\\]/g, (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase()) + "')";
+
 function absUrl(path){
   return new URL(path, location.href).href;
 }
