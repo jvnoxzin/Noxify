@@ -11,8 +11,10 @@
 
 const SONGS = Object.fromEntries(PLAYLIST.map((s) => [s.src, s]));
 
+/* texto de CSS puro: serve tanto dentro de style="..." quanto em el.style.cssText (mini player).
+   Por isso NÃO passa por esc(): o cssUrl já troca as aspas do nome do arquivo por %XX. */
 const coverStyle = (s) =>
-  "background-image:" + esc(cssUrl(s.cover)) + ",linear-gradient(135deg,#3b1e5c,#1d1033)";
+  "background-image:" + cssUrl(s.cover) + ",linear-gradient(135deg,#3b1e5c,#1d1033)";
 
 
 /* =========================
