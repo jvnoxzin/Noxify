@@ -324,7 +324,6 @@ const PLAYLIST = [
   { name:"Keep Their Heads Ringin'", artist:"Dr. Dre", src:"Keep Their Heads Ringin'.mp3", cover:"Dr. Dre.jpg" },
   { name:"Liberian Girl - 2012 Remastered Version", artist:"Michael Jackson", src:"Liberian Girl - 2012 Remastered Version.mp3", cover:"Michael Jackson 3.jpg" },
   { name:"Lovers", artist:"Anna of the North", src:"Lovers.mp3", cover:"Anna of the North.jpg" },
-  { name:"Earrings", artist:"Malcolm Todd", src:"Earrings.mp3", cover:"Malcolm Todd 2.jpg" },
   { name:"Roommates", artist:"Malcolm Todd", src:"Roommates.mp3", cover:"Malcolm Todd 3.jpg" },
   { name:"My All", artist:"Mariah Carey", src:"My All.mp3", cover:"Mariah Carey.jpg" },
   { name:"Hipnotizou", artist:"Melim", src:"Hipnotizou.mp3", cover:"Melim.jpg" },
