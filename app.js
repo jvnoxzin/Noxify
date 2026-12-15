@@ -555,12 +555,26 @@ $("artistGrid").addEventListener("click", (e) => {
   window.scrollTo(0, 0);
 });
 
+/* botão X: apaga a pesquisa e volta para a Biblioteca de uma vez (também funciona com Esc) */
+function clearSearch(){
+  $("searchInput").value = "";
+  clearTimeout(searchTimer);
+  renderLibrary();
+  $("searchInput").blur();            // fecha o teclado no celular
+  window.scrollTo(0, 0);
+}
+
+$("searchClear").addEventListener("click", (e) => { e.preventDefault(); clearSearch(); });
+$("searchInput").addEventListener("keydown", (e) => { if (e.key === "Escape") clearSearch(); });
+
 /* pesquisa dentro da Biblioteca: com texto, mostra só os resultados; sem texto, a Biblioteca normal */
 function renderSearch(){
 
   const raw = $("searchInput").value.trim();
   const q = raw.toLowerCase();
   const searching = !!q;
+
+  $("searchClear").hidden = !$("searchInput").value;     // o X aparece enquanto houver texto
 
   $("searchResults").hidden = !searching;
   $("searchList").hidden = !searching;

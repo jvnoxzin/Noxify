@@ -561,6 +561,30 @@ body.has-mini .views{
 
 .search-box input::placeholder{ color:#6b6275; }
 
+/* o X próprio substitui o do navegador */
+.search-box input::-webkit-search-cancel-button,
+.search-box input::-webkit-search-decoration{ -webkit-appearance:none; appearance:none; display:none; }
+
+.search-clear{
+  flex-shrink:0;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  width:34px;
+  height:34px;
+  margin-right:-8px;
+  padding:0;
+  border:none;
+  border-radius:50%;
+  background:transparent;
+  color:#6b6275;
+  cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+}
+.search-clear[hidden]{ display:none; }
+.search-clear .ic{ width:22px; height:22px; }
+.search-clear:active{ background:rgba(0,0,0,.08); color:#111; }
+
 .artist-grid{
   display:grid;
   grid-template-columns:repeat(2, 1fr);
