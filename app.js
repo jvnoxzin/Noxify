@@ -1762,3 +1762,72 @@ setTimeout(() => {
     e.preventDefault();
   }, true);
 })();
+
+
+/* =========================
+   10b. SEGURAR O CARD PARA A FILA
+========================= */
+/* nas prateleiras do Início os cards rolam para o lado, então não dá para "arrastar para a fila".
+   Aqui: segurar o card por meio segundo coloca a música na fila (toque rápido continua tocando). */
+(function(){
+
+  const HOLD_MS = 450;
+  const MOVE_MAX = 10;
+  let hold = null;
+  let blockClick = false;
+
+  function cancel(){
+    if (!hold) return;
+    clearTimeout(hold.timer);
+    hold.tile.classList.remove("pressing");
+    hold = null;
+  }
+
+  document.addEventListener("pointerdown", (e) => {
+    if (e.button > 0) return;
+    const tile = e.target.closest(".recent-tile[data-src]");
+    if (!tile) return;
+    cancel();
+    hold = { tile, x: e.clientX, y: e.clientY, done: false };
+    tile.classList.add("pressing");
+    hold.timer = setTimeout(() => {
+      if (!hold) return;
+      const song = SONGS[tile.dataset.src];
+      hold.done = true;
+      tile.classList.remove("pressing");
+      if (song){
+        addToQueue(song);
+        if (navigator.vibrate){ try{ navigator.vibrate(30); }catch(err){} }
+      }
+    }, HOLD_MS);
+  });
+
+  document.addEventListener("pointermove", (e) => {
+    if (!hold || hold.done) return;
+    if (Math.abs(e.clientX - hold.x) > MOVE_MAX || Math.abs(e.clientY - hold.y) > MOVE_MAX) cancel();   // é rolagem
+  });
+
+  function end(){
+    if (!hold) return;
+    if (hold.done){
+      blockClick = true;                          // depois de segurar, soltar não pode tocar a música
+      setTimeout(() => { blockClick = false; }, 400);
+    }
+    cancel();
+  }
+  document.addEventListener("pointerup", end);
+  document.addEventListener("pointercancel", end);
+
+  /* o Android abre o menu "salvar imagem/abrir link" ao segurar: não nesses cards */
+  document.addEventListener("contextmenu", (e) => {
+    if (e.target.closest(".recent-tile[data-src]")) e.preventDefault();
+  });
+
+  document.addEventListener("click", (e) => {
+    if (!blockClick) return;
+    if (!e.target.closest(".recent-tile")) return;
+    blockClick = false;
+    e.stopImmediatePropagation();
+    e.preventDefault();
+  }, true);
+})();

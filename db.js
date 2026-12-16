@@ -9,7 +9,7 @@ import { getApp } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-app.
 import {
   initializeFirestore, doc, collection, setDoc, getDoc, getDocs, deleteDoc,
   query, where, orderBy, limit, limitToLast, onSnapshot, serverTimestamp,
-  writeBatch, getCountFromServer, arrayUnion, deleteField
+  writeBatch, getCountFromServer, arrayUnion, deleteField, documentId
 } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-firestore.js";
 
 const db = initializeFirestore(getApp(), { experimentalAutoDetectLongPolling: true });
@@ -62,6 +62,35 @@ window.NoxDB = {
   /* ---------- perfis ---------- */
   upsertUser(uid, data){
     return setDoc(doc(db, "users", uid), Object.assign({}, data, { updatedAt: serverTimestamp() }), { merge: true });
+  },
+
+  /* ---------- atividade: o que estou ouvindo (campo "np" do meu perfil público) ----------
+     np = { src, name, artist, cover, live, at }. null apaga (atividade desativada). */
+  setActivity(uid, np){
+    return setDoc(doc(db, "users", uid), { np: np || deleteField() }, { merge: true });
+  },
+
+  /* acompanha em tempo real o "np" de várias pessoas (o Firestore aceita até 30 ids por consulta).
+     Só os documentos que mudam são lidos de novo. Devolve a função que cancela. */
+  subscribeActivity(ids, onData, onError){
+    const out = {};
+    const stops = [];
+    for (let i = 0; i < ids.length; i += 30){
+      const chunk = ids.slice(i, i + 30);
+      stops.push(onSnapshot(
+        query(collection(db, "users"), where(documentId(), "in", chunk)),
+        (snap) => {
+          chunk.forEach((id) => { delete out[id]; });
+          snap.forEach((d) => {
+            const v = d.data();
+            if (v && v.np) out[d.id] = Object.assign({}, v.np, { uid: d.id, user: v.name || "" });
+          });
+          onData(Object.assign({}, out));
+        },
+        (e) => { if (onError) onError(e); }
+      ));
+    }
+    return () => stops.forEach((s) => s());
   },
 
   /* ---------- dados privados da conta (playlists, estatísticas, ajustes...) ----------

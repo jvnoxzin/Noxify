@@ -193,8 +193,6 @@ function renderCapsule(){
       '<div class="cap-card">' +
         '<div class="cap-card-label">Artista mais ouvido</div>' +
         '<div class="cap-fav">' +
-          '<div class="cap-artist-ic" style="--h:' + (hashStr(a.name) % 360) + '">' +
-            esc(a.name.charAt(0).toUpperCase()) + '</div>' +
           '<div class="cap-fav-text">' +
             '<div class="cap-fav-name">' + esc(a.name) + '</div>' +
             '<div class="cap-fav-sub">' + formatMinutes(a.sec) + ' ouvidos</div>' +
@@ -212,7 +210,6 @@ function renderCapsule(){
 
   const artistRank = topArtists.map((x, i) =>
     '<li><span class="rank">' + (i + 1) + '</span>' +
-    '<div class="rank-ic" style="--h:' + (hashStr(x.name) % 360) + '">' + esc(x.name.charAt(0).toUpperCase()) + '</div>' +
     '<div class="rank-text"><b>' + esc(x.name) + '</b></div>' +
     '<span class="rank-val">' + formatMinutes(x.sec) + '</span></li>'
   ).join("");
@@ -220,5 +217,5 @@ function renderCapsule(){
   body.innerHTML =
     hero + favSong + favArtist +
     '<h2 class="section-title">Top músicas</h2><ol class="rank-list">' + songRank + '</ol>' +
-    '<h2 class="section-title">Top artistas</h2><ol class="rank-list">' + artistRank + '</ol>';
+    '<h2 class="section-title">Top artistas</h2><ol class="rank-list rank-names">' + artistRank + '</ol>';
 }

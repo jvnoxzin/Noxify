@@ -259,6 +259,10 @@
     <section class="view" id="view-social" hidden>
       <h1 class="page-title">Social</h1>
 
+      <!-- Atividade dos amigos: o que quem você segue está ouvindo (activity.js) -->
+      <div class="act-strip" id="actStrip" hidden></div>
+      <div class="muted act-hint" id="actHint" hidden></div>
+
       <div class="chips" id="socTabs">
         <button class="chip active" data-soc="chats">Conversas</button>
         <button class="chip" data-soc="following">Seguindo</button>
@@ -293,6 +297,7 @@
 
       <div class="profile-name" id="userName"></div>
       <p class="profile-bio" id="userBio" hidden></p>
+      <div class="user-activity" id="userActivity" hidden></div>
 
       <div class="follow-counts">
         <button data-follow-list="followers"><b id="userFollowers">–</b> seguidores</button>
@@ -764,6 +769,7 @@ window.firebaseFunctions = {
 <script src="calls.js"></script>
 <script src="voice.js"></script>
 <script src="social.js"></script>
+<script src="activity.js"></script>
 <script src="uploads.js"></script>
 <script src="banners.js"></script>
 <script src="frames.js"></script>

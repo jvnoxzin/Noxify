@@ -304,6 +304,7 @@ const Social = (() => {
     S.unsubChats = S.unsubMsgs = null;
     S.startedFor = null;
     S.chats = [];
+    if (typeof Activity !== "undefined") Activity.stop();
   }
 
   /* ---------- tela Social ---------- */
@@ -332,6 +333,8 @@ const Social = (() => {
     (isFollowing(id) ? "Seguindo" : "Seguir") + '</button>';
 
   function render(){
+
+    if (typeof Activity !== "undefined" && !unavailable()) Activity.mount();
 
     document.querySelectorAll("#socTabs [data-soc]").forEach((c) =>
       c.classList.toggle("active", c.dataset.soc === S.tab)
@@ -482,6 +485,7 @@ const Social = (() => {
     if (typeof Cos !== "undefined") Cos.name($("userName"), u.cos);
     $("userBio").textContent = u.bio || "";
     $("userBio").hidden = !u.bio;
+    if (typeof Activity !== "undefined") Activity.paintUser(u);
 
     const btn = $("userFollow");
     btn.textContent = isFollowing(id) ? "Seguindo" : "Seguir";
@@ -914,7 +918,12 @@ const Social = (() => {
     }
   }
 
-  return { start, stop, sync, nameFree, render, renderUserView, renderChatView, fillCounts, onLeave, check, updateBadge };
+  /* usado pelo activity.js (Atividade dos amigos) */
+  const activityApi = {
+    following: () => S.following, loadFollowing, userInfo, paintAvatar, openUser, me: () => me()
+  };
+
+  return { start, stop, sync, nameFree, render, renderUserView, renderChatView, fillCounts, onLeave, check, updateBadge, activityApi };
 })();
 
 const renderSocial   = () => Social.render();

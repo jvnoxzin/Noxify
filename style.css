@@ -1981,3 +1981,135 @@ body[data-view="chat"] .mini{ display:none; }
 #upStatus,#edStatus{ margin-top:14px; }
 
 .mp3-btn{ font-size:11px; font-weight:700; width:auto; padding:0 8px; }
+
+
+/* segurar o card para colocar na fila (app.js, seção 10b) */
+.recent-tile[data-src]{
+  -webkit-touch-callout:none;
+  -webkit-user-select:none;
+  user-select:none;
+}
+.recent-tile.pressing{
+  transform:scale(.95);
+  transition:transform .45s ease;
+}
+
+
+/* Top artistas: só o nome (sem a bolinha com a letra) */
+.rank-names li{ padding:12px 0; }
+
+
+/* =========================================================
+   Atividade dos amigos (activity.js)
+========================================================= */
+.act-strip{
+  display:flex;
+  gap:14px;
+  margin:4px -16px 10px;
+  padding:6px 16px 10px;
+  overflow-x:auto;
+  scrollbar-width:none;
+  -webkit-overflow-scrolling:touch;
+}
+.act-strip::-webkit-scrollbar{ display:none; }
+.act-hint{ margin:-4px 0 10px; font-size:13px; }
+
+.act-item{
+  flex:0 0 92px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:2px;
+  padding:0;
+  border:none;
+  background:none;
+  color:inherit;
+  text-align:center;
+  cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+}
+.act-item b{
+  width:100%;
+  margin-top:6px;
+  font-size:13px;
+  font-weight:700;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.act-item small{
+  width:100%;
+  font-size:12px;
+  color:var(--muted);
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.act-item em{
+  width:100%;
+  font-size:11px;
+  font-style:normal;
+  color:var(--muted);
+  opacity:.8;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.act-item.live em{ color:#4ade80; opacity:1; font-weight:600; }
+
+.act-av{
+  position:relative;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  width:64px;
+  height:64px;
+  border-radius:50%;
+  font-size:26px;
+  font-weight:800;
+  color:#fff;
+  background:var(--surface);
+  box-shadow:0 0 0 3px transparent;
+}
+.act-item.live .act-av,
+.act-me.on .act-av{ box-shadow:0 0 0 3px #4ade80; }
+
+.act-me.on small{ color:#4ade80; font-weight:600; }
+
+.act-cover{
+  position:absolute;
+  right:-12px;
+  bottom:-6px;
+  width:30px;
+  height:30px;
+  border-radius:6px;
+  box-shadow:0 0 0 2px var(--bg, #0b0614);
+}
+
+/* no perfil de outra pessoa */
+.user-activity{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  margin:10px 0 4px;
+  padding:10px 12px;
+  border-radius:14px;
+  background:var(--surface);
+}
+.user-activity .ua-cover{ flex:0 0 52px; height:52px; border-radius:8px; }
+.user-activity .ua-text{ flex:1; min-width:0; display:flex; flex-direction:column; }
+.user-activity small{ font-size:11.5px; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:.04em; }
+.user-activity.live small{ color:#4ade80; }
+.user-activity b,
+.user-activity .ua-text > span{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.user-activity .ua-text > span{ font-size:13px; color:var(--muted); }
+.ua-eq{
+  flex:0 0 18px;
+  height:18px;
+  background:
+    linear-gradient(#4ade80,#4ade80) 0 100%/4px 60% no-repeat,
+    linear-gradient(#4ade80,#4ade80) 7px 100%/4px 100% no-repeat,
+    linear-gradient(#4ade80,#4ade80) 14px 100%/4px 40% no-repeat;
+  animation:uaEq 1s ease-in-out infinite alternate;
+}
+@keyframes uaEq{ to{ transform:scaleY(.55); transform-origin:bottom; } }
