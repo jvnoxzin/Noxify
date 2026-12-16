@@ -2,9 +2,9 @@
    - SHELL: arquivos do app (HTML/CSS/JS/Firebase), atualizados em segundo plano
    - MUSIC: músicas e capas que o usuário baixou (servidas sempre do cache) */
 
-const SHELL = "noxify-shell-v30";
+const SHELL = "noxify-shell-v31";
 const MUSIC = "noxify-music-v1";
-const SHELL_FILES = ["./", "index.html", "style.css", "util.js", "playlist.js", "settings.js", "installguide.js", "cloudsync.js", "stats.js", "lyrics.js", "bg.js", "profile.js", "playlists.js", "calls.js", "voice.js", "push.js", "social.js", "activity.js", "groups.js", "gchat.js", "gadmin.js", "gvoice.js", "gdb.js", "groups.css", "store.css", "banners.js", "frames.js", "store.js", "uploads.js", "db.js", "app.js", "manifest.json", "icon-192.png", "icon-512.png", "apple-touch-icon.png", "LogoPlayer.jpg"];
+const SHELL_FILES = ["./", "index.html", "style.css", "util.js", "playlist.js", "settings.js", "installguide.js", "cloudsync.js", "stats.js", "lyrics.js", "bg.js", "profile.js", "playlists.js", "calls.js", "voice.js", "push.js", "social.js", "activity.js", "groups.js", "gchat.js", "gadmin.js", "gvoice.js", "gdb.js", "groups.css", "store.css", "banners.js", "frames.js", "store.js", "uploads.js", "db.js", "app.js", "manifest.json", "icon-192.png", "icon-512.png", "badge-96.png", "apple-touch-icon.png", "LogoPlayer.jpg"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(
@@ -135,12 +135,18 @@ self.addEventListener("push", (e) => {
     await self.registration.showNotification(d.title || "Noxify", {
       body: d.body || "",
       icon: "icon-192.png",
-      badge: "icon-192.png",
+      /* o ícone pequeno da barra de status precisa ser branco com fundo transparente;
+         com o icon-192 (quadrado preenchido) o Android mostrava só um quadrado */
+      badge: "badge-96.png",
+      lang: "pt-BR",
       tag: d.tag || d.kind || "noxify",
       renotify: true,
       requireInteraction: call,
       vibrate: call ? [300, 150, 300, 150, 300] : [120],
       timestamp: d.at || Date.now(),
+      actions: call
+        ? [{ action: "open", title: "Atender" }]
+        : (d.kind === "test" ? [] : [{ action: "open", title: "Abrir" }]),
       data: { url: d.url || "./", kind: d.kind || "", from: d.from || "" }
     });
   })());
