@@ -264,6 +264,40 @@ const Store = (() => {
       }
     }, 20000);
   }
+  /* tempo ouvindo (metas de 30 / 60 / 120 min por dia): soma o tempo em que a música realmente tocou
+     e avisa o servidor a cada ~30 s. Quem confere e conta é o servidor (api/_coins.js). */
+  const TIME_GOALS = [30, 60, 120];
+  let tAcc = 0, tLast = 0, tBusy = false, tMin = null;
+
+  function timeTick(){
+    const now = Date.now();
+    const playing = !!(uidNow() && typeof current !== "undefined" && current && typeof audio !== "undefined" && audio && !audio.paused && !audio.ended);
+    if (playing && tLast) tAcc = Math.min(tAcc + Math.min((now - tLast) / 1000, 120), 600);
+    tLast = now;
+    if (tAcc >= 30) flushTime();
+  }
+
+  function flushTime(){
+    if (tBusy || tAcc < 1 || !uidNow()) return;
+    const sec = Math.floor(Math.min(tAcc, 120));
+    tBusy = true;
+    api("event", { type: "time", sec }).then((r) => {
+      tAcc = Math.max(0, tAcc - sec);
+      if (S.data) S.at = 0;
+      const m = r && typeof r.minutes === "number" ? r.minutes : null;
+      if (m !== null){
+        if (tMin !== null){
+          const hit = TIME_GOALS.filter((g) => tMin < g && m >= g).pop();
+          if (hit) showToast("Meta de " + hit + " min batida! Resgate sua recompensa na Store.");
+        }
+        tMin = m;
+      }
+    }).catch(() => {}).then(() => { tBusy = false; });
+  }
+
+  setInterval(timeTick, 5000);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) flushTime(); });
+
   function trackPlaylist(){
     if (!uidNow()) return;
     api("event", { type: "playlist" }).then(() => { if (S.data) S.at = 0; }).catch(() => {});
@@ -388,7 +422,7 @@ const Store = (() => {
       return '<div class="ms' + (m.claimed ? " is-done" : "") + '"><div class="ms-top"><div><b>' + esc(m.name) + "</b><small>" + esc(m.desc) + (m.period === "day" ? " · diária" : "") + "</small></div>" +
         '<span class="ms-rw">' + coin(14) + "+" + m.reward + "</span></div>" +
         '<div class="ms-bar"><i style="width:' + pct + '%"></i></div>' +
-        '<div class="ms-bot"><small>' + Math.min(m.progress, m.target) + " / " + m.target + "</small>" +
+        '<div class="ms-bot"><small>' + Math.min(m.progress, m.target) + " / " + m.target + (m.unit === "min" ? " min" : "") + "</small>" +
         (m.claimed ? '<span class="st-tag eq">Resgatada</span>' : '<button class="st-btn" data-st="mission" data-id="' + m.id + '"' + (ready ? "" : " disabled") + ">Resgatar</button>") + "</div></div>";
     }).join("");
 
