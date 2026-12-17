@@ -116,7 +116,8 @@ function pushBlock(){
            '<b>Adicionar à Tela de Início</b>. Depois abra o Noxify por lá e volte aqui.</span></div>';
 
   if (st === "unsupported")
-    return '<div class="diag warn"><b>Notificações indisponíveis</b><span>Este navegador não suporta notificações push.</span></div>';
+    return '<div class="diag warn"><b>Notificações indisponíveis</b><span>Este navegador não suporta notificações push. Abra o Noxify no <b>Google Chrome</b> (ou instalado na tela inicial) e tente de novo. ' +
+           'Faltando: ' + ["serviceWorker" in navigator ? "" : "serviceWorker", "PushManager" in window ? "" : "PushManager", "Notification" in window ? "" : "Notification"].filter(Boolean).join(", ") + '</span></div>';
 
   if (st === "denied")
     return '<div class="diag bad"><b>Notificações bloqueadas</b><span>Libere nas configurações do navegador ' +
