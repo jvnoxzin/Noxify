@@ -1232,8 +1232,16 @@ function updatePositionState(t){
 if ("mediaSession" in navigator){
 
   const handlers = {
-    play:          () => audio.play(),
-    pause:         () => audio.pause(),
+    play:          () => {
+      navigator.mediaSession.playbackState = "playing";   // já marca na hora: o 2º clique do fone não espera o áudio carregar
+      if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+      const p = audio.play();
+      if (p && p.catch) p.catch(() => { if (current) startSong(current, true); });
+    },
+    pause:         () => {
+      navigator.mediaSession.playbackState = "paused";
+      audio.pause();
+    },
     previoustrack: () => prevMusic(),
     nexttrack:     () => nextMusic(),
     seekbackward:  (d) => { audio.currentTime = Math.max(0, audio.currentTime - ((d && d.seekOffset) || 10)); },
@@ -1573,7 +1581,8 @@ async function downloadSong(song, silent){
       const coverUrl = absUrl(song.cover);
       const sameOrigin = new URL(coverUrl).origin === location.origin;
       const req = new Request(coverUrl, { mode: sameOrigin ? "same-origin" : "no-cors" });
-      await cache.put(req, await fetch(req));
+      const cr = await fetch(req);
+      if (cr && (cr.ok || cr.type === "opaque")) await cache.put(req, cr);
     }catch(e){}
 
     offlineSet.add(url);
